@@ -1,0 +1,6 @@
+---
+- name: Configure database server
+  hosts: role_db
+  become: true
+  roles:
+    - db

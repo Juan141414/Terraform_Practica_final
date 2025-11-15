@@ -1,0 +1,51 @@
+---
+- name: Detect package manager family
+  set_fact:
+    pkg_mgr_family: "{{ ansible_os_family | lower }}"
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: yes
+  when: pkg_mgr_family == "debian"
+
+- name: Install MariaDB/MySQL (Debian)
+  apt:
+    name:
+      - mariadb-server
+      - mariadb-client
+      - python3-pymysql
+    state: present
+  when: pkg_mgr_family == "debian"
+
+- name: Install MariaDB/MySQL (Centos)
+  yum:
+    name: 
+      - mariadb-server
+      - mariadb
+      - python3-PyMySQL
+    state: present
+  when: pkg_mgr_family == "redhat"
+
+- name: Ensure MariaDB service is running
+  service:
+    name: mysql
+    state: started
+    enabled: yes
+
+- name: Create WordPress database
+  mysql_db:
+    name: "{{ db_name }}"
+    state: present
+    login_user: root
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+
+- name: Create WordPress user
+  mysql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+    priv: "{{ db_name }}.*:ALL"
+    host: "%"
+    state: present
+    login_user: root
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+

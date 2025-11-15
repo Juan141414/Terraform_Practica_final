@@ -1,0 +1,99 @@
+--- 
+- name: Post-deploy validations for web servers
+  hosts: role_web
+  become: true
+  gather_facts: yes
+
+  tasks:
+    - name: Check that Apache service is running
+      service:
+        name: "{{ 'apache2' if ansible_facts.pkg_mgr == 'apt' else 'httpd' }}"
+        state: started
+      register: apache_status
+
+    - debug:
+        msg: "Apache is running on {{ inventory_hostname }}"
+      when: apache_status.state == 'started'
+
+    - name: Check that Apache is enabled on boot
+      systemd:
+        name: "{{ 'apache2' if ansible_facts.pkg_mgr == 'apt' else 'httpd' }}"
+        enabled: yes
+      register: apache_enabled
+
+    - debug:
+        msg: "Apache is enabled on boot on {{ inventory_hostname }}"
+      when: apache_enabled.enabled
+
+    - name: Validate web service returns HTTP 200
+      uri:
+        url: "http://{{ ansible_host }}"
+        return_content: no
+        status_code: 200
+      register: web_response
+
+    - debug:
+       msg: "Web server returned HTTP {{ web_response.status }}"
+
+    - name: Check if WordPress index.php exists
+      stat:
+        path: /var/www/html/index.php
+      register: index_file
+
+    - debug:
+        msg: "WordPress index.php exists on {{ inventory_hostname }}"
+      when: index_file.stat.exists
+
+    - name: Check that port 80 is listening
+      wait_for:
+        port: 80
+        host: "{{ ansible_host }}"
+        timeout: 10
+      register: port_check
+
+    - debug:
+        msg: "Port 80 is open on {{ inventory_hostname }}"
+
+
+- name: Post-deploy validations for database server
+  hosts: role_db
+  become: true
+  gather_facts: true
+
+  vars:
+    db_name: wordpress
+    db_user: wp_user
+    db_password: wp_pass
+
+  tasks:
+    - name: Ensure MariaDB service is running
+      service:
+        name: mariadb
+        state: started
+      register: db_status
+
+    - debug:
+        msg: "MariaDB is running on {{ inventory_hostname }}"
+
+    - name: Check WordPress database exists
+      mysql_db:
+        name: "{{ db_name }}"
+        state: present
+        login_user: root
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+      register: db_check
+
+    - debug:
+        msg: "Database {{ db_name }} exists"
+
+    - name: Check WordPress user exists
+      mysql_user:
+        name: "{{ db_user }}"
+        login_user: root
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+        host: "%"
+      register: user_check
+
+    - debug:
+        msg: "WordPress user {{ db_user }} exists"
+

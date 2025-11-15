@@ -1,0 +1,11 @@
+---
+- name: Configure web servers (install Apache, PHP, WordPress)
+  hosts: role_web
+  become: true
+  gather_facts: true
+
+  vars:
+    db_host: "{{ hostvars[ groups['role_db'][0] ].ansible_host if groups['role_db'] | length > 0 else lookup('env','TF_DB_HOST') | default('127.0.0.1') }}"
+
+  roles:
+    - web

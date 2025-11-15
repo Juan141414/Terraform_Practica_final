@@ -1,0 +1,4 @@
+db_name: wordpress
+db_user: wp_user
+db_password: wp_pass
+db_root_password: rootpass123
